@@ -1,0 +1,34 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>404 | Page Not Found</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <section class="hero">
+        <p>ERROR 404</p>
+
+        <h1>
+            Page <span>Not Found.</span>
+        </h1>
+
+        <p>
+            Halaman yang kamu cari tidak ditemukan.
+            Mungkin URL salah atau halaman sudah dipindahkan.
+        </p>
+
+        <a href="{{ url_for('home') }}" class="button">
+            Back to Home
+        </a>
+    </section>
+
+</body>
+</html>

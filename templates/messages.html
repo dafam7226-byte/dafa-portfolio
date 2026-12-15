@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard | Dafa</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header>
+
+        <h2>DAFA<span>.</span></h2>
+
+        <nav>
+            <a href="{{ url_for('home') }}">Back to Portfolio</a>
+
+            <form method="POST" action="{{ url_for('logout') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <button type="submit">Logout</button>
+
+            </form>
+        </nav>
+
+    </header>
+
+
+    <!-- DASHBOARD -->
+    <section>
+
+        <p>ADMIN PANEL</p>
+
+        <h1>Admin Dashboard</h1>
+
+        <p>Pengelolaan pesan Dafa Portfolio.</p>
+
+
+        <!-- NOTIFICATIONS -->
+        {% with notifications = get_flashed_messages(with_categories=true) %}
+            {% for category, message in notifications %}
+                <div class="alert {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+
+        <!-- STATISTICS -->
+        <div class="cards">
+
+            <div class="card">
+
+                <h3>Total Messages</h3>
+
+                <h2>{{ total }}</h2>
+
+                <p>Jumlah hasil sesuai pencarian.</p>
+
+            </div>
+
+        </div>
+
+
+        <!-- SEARCH AND FILTER -->
+        <h2>Search Messages</h2>
+
+        <form method="GET"
+              action="{{ url_for('messages') }}"
+              class="search-form">
+
+            <input
+                type="search"
+                name="q"
+                placeholder="Cari nama, email, atau pesan..."
+                value="{{ search }}"
+            >
+
+            <select name="sort">
+
+                <option value="newest"
+                    {% if sort == "newest" %}selected{% endif %}>
+                    Terbaru
+                </option>
+
+                <option value="oldest"
+                    {% if sort == "oldest" %}selected{% endif %}>
+                    Terlama
+                </option>
+
+            </select>
+
+            <button type="submit" class="button">
+                Search
+            </button>
+
+            <a href="{{ url_for('messages') }}" class="reset-link">
+                Reset
+            </a>
+
+        </form>
+
+
+        <!-- MESSAGE LIST -->
+        <h2>Incoming Messages</h2>
+
+        {% if messages %}
+
+            <div class="message-list">
+
+                {% for item in messages %}
+
+                    <div class="card message-card">
+
+                        <h3>
+                            #{{ item.id }} - {{ item.name }}
+                        </h3>
+
+                        <p>
+                            <strong>Email:</strong>
+                            {{ item.email }}
+                        </p>
+
+                        <p><strong>Message:</strong></p>
+
+                        <p class="message-content">
+                            {{ item.message }}
+                        </p>
+
+                        <small>
+                            Received: {{ item.created_at }}
+                        </small>
+
+
+                        <!-- EDIT -->
+                        <a
+                            href="{{ url_for('edit_message', message_id=item.id) }}"
+                            class="button"
+                        >
+                            Edit Message
+                        </a>
+
+
+                        <!-- DELETE -->
+                        <form
+                            method="POST"
+                            action="{{ url_for('delete_message', message_id=item.id) }}"
+                            onsubmit="return confirm('Yakin ingin menghapus pesan ini?');"
+                        >
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+
+                            <button
+                                type="submit"
+                                class="delete-button"
+                            >
+                                Delete Message
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+
+            <!-- PAGINATION -->
+            <div class="pagination">
+
+                {% if page > 1 %}
+
+                    <a href="{{ url_for(
+                        'messages',
+                        q=search,
+                        sort=sort,
+                        page=page-1
+                    ) }}">
+                        Previous
+                    </a>
+
+                {% endif %}
+
+                <span>
+                    Page {{ page }} of {{ total_pages }}
+                </span>
+
+                {% if page < total_pages %}
+
+                    <a href="{{ url_for(
+                        'messages',
+                        q=search,
+                        sort=sort,
+                        page=page+1
+                    ) }}">
+                        Next
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        {% else %}
+
+            <div class="card">
+
+                <h3>No Messages Found</h3>
+
+                <p>Tidak ada pesan yang cocok dengan pencarian.</p>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- FOOTER -->
+    <footer>
+
+        <p>
+            © <span id="year"></span> M Arif Dafa Al Azzam
+        </p>
+
+        <p>Admin Dashboard | SQLite Database</p>
+
+    </footer>
+
+
+    <script>
+        document.getElementById("year").textContent =
+            new Date().getFullYear();
+    </script>
+
+</body>
+</html>

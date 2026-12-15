@@ -1,0 +1,68 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Login | Dafa</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h2>DAFA<span>.</span></h2>
+
+        <nav>
+            <a href="{{ url_for('home') }}">Back to Portfolio</a>
+        </nav>
+    </header>
+
+    <section id="contact">
+
+        <p>ADMIN PANEL</p>
+        <h1>Admin Login</h1>
+        <p>Masukkan password untuk mengakses dashboard.</p>
+
+        {% with notifications = get_flashed_messages(with_categories=true) %}
+            {% for category, message in notifications %}
+                <div class="alert {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST" class="contact-form">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label for="password">Admin Password</label>
+
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Masukkan password"
+                required
+            >
+
+            <button type="submit" class="button">
+                Login
+            </button>
+
+        </form>
+
+    </section>
+
+    <footer>
+        <p>© Dafa Portfolio</p>
+    </footer>
+
+</body>
+</html>

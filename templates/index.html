@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="Portfolio M Arif Dafa Al Azzam - Networking, Linux, dan Basic Coding.">
+
+    <title>Dafa | IT Portfolio</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <h2>DAFA<span>.</span></h2>
+
+        <nav>
+            <a href="#home">Home</a>
+            <a href="#about">About</a>
+            <a href="#skills">Skills</a>
+            <a href="#contact">Contact</a>
+            <a href="{{ url_for('login') }}">Admin</a>
+        </nav>
+    </header>
+
+
+    <!-- HERO -->
+    <section id="home">
+
+        <p>WELCOME TO MY PORTFOLIO</p>
+
+        <h1>
+            M Arif Dafa
+            <span>Al Azzam</span>
+        </h1>
+
+        <h2>IT Student | Network Enthusiast</h2>
+
+        <p>
+            Pelajar IT yang tertarik pada networking,
+            Linux, programming, dan cybersecurity.
+        </p>
+
+        <a href="#about" class="button">
+            Explore More
+        </a>
+
+    </section>
+
+
+    <!-- ABOUT -->
+    <section id="about">
+
+        <p>INTRODUCTION</p>
+
+        <h2>About Me</h2>
+
+        <p>
+            Saya adalah pelajar Teknik Komputer dan Jaringan
+            yang sedang mengembangkan kemampuan di bidang
+            teknologi informasi.
+        </p>
+
+        <p>
+            Saya memiliki pemahaman dasar tentang network
+            fundamentals, basic coding, dan Linux.
+            Saya terus belajar untuk mengembangkan kemampuan
+            di bidang IT.
+        </p>
+
+    </section>
+
+
+    <!-- SKILLS -->
+    <section id="skills">
+
+        <p>MY EXPERTISE</p>
+
+        <h2>Technical Skills</h2>
+
+        <div class="cards">
+
+            <div class="card">
+                <h3>Networking</h3>
+                <p>
+                    Memahami dasar IP Address, subnetting,
+                    switching, dan routing.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>Linux</h3>
+                <p>
+                    Mengenal Linux, terminal,
+                    command line, dan sistem operasi.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>Programming</h3>
+                <p>
+                    Mempelajari HTML, CSS, JavaScript,
+                    dan Python.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- CONTACT -->
+    <section id="contact">
+
+        <p>GET IN TOUCH</p>
+
+        <h2>Contact Me</h2>
+
+        <p>
+            Punya pertanyaan atau ingin berdiskusi?
+            Kirim pesan melalui form berikut.
+        </p>
+
+        {% with notifications = get_flashed_messages(with_categories=true) %}
+            {% for category, message in notifications %}
+                <div class="alert {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <form
+            method="POST"
+            action="{{ url_for('home') }}"
+            class="contact-form"
+        >
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label for="name">Nama</label>
+
+            <input
+                type="text"
+                id="name"
+                name="name"
+                placeholder="Masukkan nama"
+                maxlength="100"
+                required
+            >
+
+            <label for="email">Email</label>
+
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Masukkan email"
+                maxlength="254"
+                required
+            >
+
+            <label for="message">Pesan</label>
+
+            <textarea
+                id="message"
+                name="message"
+                rows="6"
+                maxlength="2000"
+                placeholder="Tulis pesan..."
+                required
+            ></textarea>
+
+            <button type="submit" class="button">
+                Send Message
+            </button>
+
+        </form>
+
+        <div class="social-links">
+
+            <a href="https://www.linkedin.com/in/m-dafa-b49541422"
+               target="_blank"
+               rel="noopener noreferrer">
+                LinkedIn
+            </a>
+
+            <a href="mailto:dafam7226@gmail.com">
+                Email
+            </a>
+
+        </div>
+
+    </section>
+
+
+    <!-- FOOTER -->
+    <footer>
+
+        <p>
+            © <span id="year"></span> M Arif Dafa Al Azzam
+        </p>
+
+        <p>Built with HTML, CSS, JavaScript, Python & Flask.</p>
+
+    </footer>
+
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+    <script>
+        document.getElementById("year").textContent =
+            new Date().getFullYear();
+    </script>
+
+</body>
+</html>
