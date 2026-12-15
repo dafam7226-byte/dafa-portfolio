@@ -25,6 +25,7 @@ IS_PRODUCTION = APP_ENV == "production"
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY belum diatur!")
@@ -35,6 +36,12 @@ if not ADMIN_PASSWORD:
 if IS_PRODUCTION and len(SECRET_KEY) < 32:
     raise RuntimeError("SECRET_KEY production minimal 32 karakter!")
 
+# Normalisasi URL PostgreSQL
+if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgres://", "postgresql://", 1
+    )
+
 
 # ==========================
 # APP CONFIGURATION
@@ -44,7 +51,6 @@ app = Flask(__name__)
 
 app.config.update(
     SECRET_KEY=SECRET_KEY,
-
     DEBUG=False,
 
     SESSION_COOKIE_NAME="dafa_admin_session",
@@ -67,6 +73,90 @@ DATABASE = os.path.join(
 
 
 # ==========================
+# DATABASE CONNECTION
+# ==========================
+
+class DatabaseConnection:
+
+    def __init__(self, connection, is_postgres=False):
+        self.connection = connection
+        self.is_postgres = is_postgres
+
+    def execute(self, query, params=()):
+        if self.is_postgres:
+            query = query.replace("?", "%s")
+
+        return self.connection.execute(query, params)
+
+    def commit(self):
+        self.connection.commit()
+
+    def close(self):
+        self.connection.close()
+
+
+def get_db_connection():
+
+    if DATABASE_URL:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        connection = psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row,
+            connect_timeout=10
+        )
+
+        return DatabaseConnection(
+            connection,
+            is_postgres=True
+        )
+
+    connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
+
+    return DatabaseConnection(connection)
+
+
+# ==========================
+# DATABASE INITIALIZATION
+# ==========================
+
+def init_db():
+
+    connection = get_db_connection()
+
+    if DATABASE_URL:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id BIGSERIAL PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                email VARCHAR(254) NOT NULL,
+                message VARCHAR(2000) NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    else:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    connection.commit()
+    connection.close()
+
+
+# Inisialisasi juga ketika dijalankan melalui Gunicorn
+init_db()
+
+
+# ==========================
 # SECURITY
 # ==========================
 
@@ -84,39 +174,14 @@ limiter = Limiter(
 
 
 # ==========================
-# DATABASE
-# ==========================
-
-def get_db_connection():
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-def init_db():
-    connection = get_db_connection()
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS messages (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL,
-            message TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    connection.commit()
-    connection.close()
-
-
-# ==========================
 # LOGIN PROTECTION
 # ==========================
 
 def login_required(route):
+
     @wraps(route)
     def wrapper(*args, **kwargs):
+
         if not session.get("admin_logged_in"):
             session.clear()
             return redirect(url_for("login"))
@@ -155,18 +220,20 @@ def home():
         else:
             connection = get_db_connection()
 
-            connection.execute(
-                """
-                INSERT INTO messages (name, email, message)
-                VALUES (?, ?, ?)
-                """,
-                (name, email, message)
-            )
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO messages (name, email, message)
+                    VALUES (?, ?, ?)
+                    """,
+                    (name, email, message)
+                )
 
-            connection.commit()
-            connection.close()
+                connection.commit()
+                flash("Pesan berhasil disimpan!", "success")
 
-            flash("Pesan berhasil disimpan!", "success")
+            finally:
+                connection.close()
 
         return redirect(url_for("home") + "#contact")
 
@@ -226,52 +293,54 @@ def messages():
 
     connection = get_db_connection()
 
-    if search:
-        search_value = f"%{search}%"
+    try:
+        if search:
+            search_value = f"%{search}%"
 
-        total = connection.execute(
-            """
-            SELECT COUNT(*) FROM messages
-            WHERE name LIKE ?
-               OR email LIKE ?
-               OR message LIKE ?
-            """,
-            (search_value, search_value, search_value)
-        ).fetchone()[0]
+            total = connection.execute(
+                """
+                SELECT COUNT(*) AS count FROM messages
+                WHERE name LIKE ?
+                   OR email LIKE ?
+                   OR message LIKE ?
+                """,
+                (search_value, search_value, search_value)
+            ).fetchone()["count"]
 
-        data = connection.execute(
-            f"""
-            SELECT * FROM messages
-            WHERE name LIKE ?
-               OR email LIKE ?
-               OR message LIKE ?
-            ORDER BY id {order}
-            LIMIT ? OFFSET ?
-            """,
-            (
-                search_value,
-                search_value,
-                search_value,
-                per_page,
-                offset
-            )
-        ).fetchall()
+            data = connection.execute(
+                f"""
+                SELECT * FROM messages
+                WHERE name LIKE ?
+                   OR email LIKE ?
+                   OR message LIKE ?
+                ORDER BY id {order}
+                LIMIT ? OFFSET ?
+                """,
+                (
+                    search_value,
+                    search_value,
+                    search_value,
+                    per_page,
+                    offset
+                )
+            ).fetchall()
 
-    else:
-        total = connection.execute(
-            "SELECT COUNT(*) FROM messages"
-        ).fetchone()[0]
+        else:
+            total = connection.execute(
+                "SELECT COUNT(*) AS count FROM messages"
+            ).fetchone()["count"]
 
-        data = connection.execute(
-            f"""
-            SELECT * FROM messages
-            ORDER BY id {order}
-            LIMIT ? OFFSET ?
-            """,
-            (per_page, offset)
-        ).fetchall()
+            data = connection.execute(
+                f"""
+                SELECT * FROM messages
+                ORDER BY id {order}
+                LIMIT ? OFFSET ?
+                """,
+                (per_page, offset)
+            ).fetchall()
 
-    connection.close()
+    finally:
+        connection.close()
 
     total_pages = max(1, (total + per_page - 1) // per_page)
 
@@ -306,52 +375,52 @@ def edit_message(message_id):
 
     connection = get_db_connection()
 
-    message = connection.execute(
-        "SELECT * FROM messages WHERE id = ?",
-        (message_id,)
-    ).fetchone()
+    try:
+        message = connection.execute(
+            "SELECT * FROM messages WHERE id = ?",
+            (message_id,)
+        ).fetchone()
 
-    if message is None:
-        connection.close()
-        flash("Pesan tidak ditemukan.", "error")
-        return redirect(url_for("messages"))
-
-    if request.method == "POST":
-
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        content = request.form.get("message", "").strip()
-
-        if not name or not email or not content:
-            flash("Semua kolom wajib diisi.", "error")
-
-        elif (
-            len(name) > 100
-            or len(email) > 254
-            or len(content) > 2000
-        ):
-            flash("Data terlalu panjang.", "error")
-
-        elif "@" not in email or "." not in email.split("@")[-1]:
-            flash("Format email tidak valid.", "error")
-
-        else:
-            connection.execute(
-                """
-                UPDATE messages
-                SET name = ?, email = ?, message = ?
-                WHERE id = ?
-                """,
-                (name, email, content, message_id)
-            )
-
-            connection.commit()
-            connection.close()
-
-            flash("Pesan berhasil diperbarui.", "success")
+        if message is None:
+            flash("Pesan tidak ditemukan.", "error")
             return redirect(url_for("messages"))
 
-    connection.close()
+        if request.method == "POST":
+
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip()
+            content = request.form.get("message", "").strip()
+
+            if not name or not email or not content:
+                flash("Semua kolom wajib diisi.", "error")
+
+            elif (
+                len(name) > 100
+                or len(email) > 254
+                or len(content) > 2000
+            ):
+                flash("Data terlalu panjang.", "error")
+
+            elif "@" not in email or "." not in email.split("@")[-1]:
+                flash("Format email tidak valid.", "error")
+
+            else:
+                connection.execute(
+                    """
+                    UPDATE messages
+                    SET name = ?, email = ?, message = ?
+                    WHERE id = ?
+                    """,
+                    (name, email, content, message_id)
+                )
+
+                connection.commit()
+
+                flash("Pesan berhasil diperbarui.", "success")
+                return redirect(url_for("messages"))
+
+    finally:
+        connection.close()
 
     return render_template(
         "edit_message.html",
@@ -369,14 +438,17 @@ def delete_message(message_id):
 
     connection = get_db_connection()
 
-    cursor = connection.execute(
-        "DELETE FROM messages WHERE id = ?",
-        (message_id,)
-    )
+    try:
+        cursor = connection.execute(
+            "DELETE FROM messages WHERE id = ?",
+            (message_id,)
+        )
 
-    connection.commit()
-    deleted = cursor.rowcount
-    connection.close()
+        connection.commit()
+        deleted = cursor.rowcount
+
+    finally:
+        connection.close()
 
     if deleted:
         flash("Pesan berhasil dihapus.", "success")
@@ -407,6 +479,7 @@ def logout():
 
 @app.errorhandler(429)
 def ratelimit_handler(error):
+
     return (
         "Terlalu banyak percobaan login. "
         "Silakan tunggu satu menit sebelum mencoba lagi.",
@@ -416,6 +489,7 @@ def ratelimit_handler(error):
 
 @app.errorhandler(400)
 def handle_bad_request(error):
+
     return (
         "Permintaan tidak valid. "
         "Periksa token CSRF dan coba lagi.",
@@ -425,6 +499,7 @@ def handle_bad_request(error):
 
 @app.errorhandler(404)
 def page_not_found(error):
+
     return render_template("404.html"), 404
 
 
@@ -439,8 +514,6 @@ if __name__ == "__main__":
             "Jalankan production menggunakan WSGI server, "
             "bukan app.run()."
         )
-
-    init_db()
 
     app.run(
         host="127.0.0.1",
