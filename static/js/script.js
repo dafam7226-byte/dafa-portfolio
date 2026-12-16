@@ -39,7 +39,9 @@ function typeEffect() {
     setTimeout(typeEffect, speed);
 }
 
-typeEffect();
+if (typingElement) {
+    typeEffect();
+}
 
 
 // ==========================
@@ -57,7 +59,7 @@ if ("IntersectionObserver" in window) {
             }
         });
     }, {
-        threshold: 0.15
+        threshold: 0.12
     });
 
     revealElements.forEach((element) => {
@@ -85,8 +87,13 @@ function updateTheme(isLight) {
     }
 }
 
-// Ambil tema yang tersimpan
-const savedTheme = localStorage.getItem("portfolio-theme");
+let savedTheme = null;
+
+try {
+    savedTheme = localStorage.getItem("portfolio-theme");
+} catch (error) {
+    console.warn("Theme storage tidak tersedia.");
+}
 
 updateTheme(savedTheme === "light");
 
@@ -97,10 +104,14 @@ if (themeButton) {
 
         updateTheme(isLight);
 
-        localStorage.setItem(
-            "portfolio-theme",
-            isLight ? "light" : "dark"
-        );
+        try {
+            localStorage.setItem(
+                "portfolio-theme",
+                isLight ? "light" : "dark"
+            );
+        } catch (error) {
+            console.warn("Tema tidak dapat disimpan.");
+        }
     });
 }
 
@@ -113,7 +124,6 @@ const menuButton = document.getElementById("menu-toggle");
 const navigation = document.getElementById("primary-nav");
 
 if (menuButton && navigation) {
-
     menuButton.addEventListener("click", () => {
         const isOpen = navigation.classList.toggle("open");
 
